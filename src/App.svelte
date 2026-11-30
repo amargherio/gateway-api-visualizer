@@ -38,7 +38,7 @@
     StatefulSet,
   } from './lib/shared.js';
   import { buildFullGraph } from './lib/shared.js';
-  import { filterResourceGraph } from './lib/resourceFilters.js';
+  import { filterResourceGraph, gatewayRouteCounts } from './lib/resourceFilters.js';
 
   type ParserIssue = { line: number; column: number; message: string };
   type KubernetesResource = Gateway | AnyRoute | Service | Deployment | StatefulSet | DaemonSet | GatewayClass | ReferenceGrant;
@@ -65,6 +65,7 @@
   let hostnameFilter = '';
   let hostnameScope: NonNullable<ResourceQuery['hostnameScope']> = 'ROUTE';
   let routeMatchFilter = '';
+  let parentGateway = '';
   let selectedId: string | null = null;
   let selectedObject: SelectedObject | null = null;
   let layoutName = 'breadthfirst';
@@ -258,7 +259,7 @@
       graph: graph
         ? { summary: graph.summary, visibleNodes: visibleNodes.length, totalNodes: graph.nodes.length }
         : null,
-      view: { search: searchTerm, hostname: hostnameFilter, hostnameScope, routeMatch: routeMatchFilter, kind: filterKind, parentRefs: filterCoverage, layout: layoutName },
+      view: { search: searchTerm, hostname: hostnameFilter, hostnameScope, routeMatch: routeMatchFilter, parentGateway, kind: filterKind, parentRefs: filterCoverage, layout: layoutName },
       privacy: 'Manifest analysis runs locally in this browser tab.',
     };
   }
@@ -283,6 +284,7 @@
     if (input.hostname !== undefined) hostnameFilter = input.hostname;
     if (input.hostnameScope !== undefined) hostnameScope = input.hostnameScope;
     if (input.routeMatch !== undefined) routeMatchFilter = input.routeMatch;
+    if (input.parentGateway !== undefined) parentGateway = input.parentGateway;
     if (input.layout !== undefined) {
       layoutName = input.layout;
       updateLayout();
@@ -290,7 +292,7 @@
     refreshFilters();
     return {
       status: 'applied',
-      view: { search: searchTerm, hostname: hostnameFilter, hostnameScope, routeMatch: routeMatchFilter, kind: filterKind, parentRefs: filterCoverage, layout: layoutName },
+      view: { search: searchTerm, hostname: hostnameFilter, hostnameScope, routeMatch: routeMatchFilter, parentGateway, kind: filterKind, parentRefs: filterCoverage, layout: layoutName },
       visibleNodes: graph ? applyFilters(graph).nodes.length : 0,
     };
   }
@@ -342,6 +344,7 @@
       hostname: requested.hostname ?? hostnameFilter,
       hostnameScope: requested.hostnameScope ?? hostnameScope,
       routeMatch: requested.routeMatch ?? routeMatchFilter,
+      parentGateway: requested.parentGateway ?? parentGateway,
       kind: requested.kind ?? filterKind,
       parentRefs: requested.parentRefs ?? filterCoverage,
     });
@@ -487,6 +490,7 @@
     hostnameFilter = '';
     hostnameScope = 'ROUTE';
     routeMatchFilter = '';
+    parentGateway = '';
     refreshFilters();
   }
 
@@ -495,8 +499,11 @@
     layoutConfig = { name: layoutName, animate: !reduceMotion, animationDuration: reduceMotion ? 0 : 180 };
   }
 
-  $: graphFilters = { search: searchTerm, hostname: hostnameFilter, hostnameScope, routeMatch: routeMatchFilter, kind: filterKind, parentRefs: filterCoverage };
-  $: visibleNodes = graph ? filterResourceGraph(graph, graphFilters).nodes : [];
+  $: gateways = rawGateways.map(gateway => `${gateway.metadata.namespace || 'default'}/${gateway.metadata.name}`);
+  $: gatewayCounts = gatewayRouteCounts(graph?.routeCoverage || [], gateways);
+  $: graphFilters = { search: searchTerm, hostname: hostnameFilter, hostnameScope, routeMatch: routeMatchFilter, parentGateway, kind: filterKind, parentRefs: filterCoverage };
+  $: filteredGraph = graph ? filterResourceGraph(graph, graphFilters) : null;
+  $: visibleNodes = filteredGraph?.nodes || [];
   $: elements = graph ? toElements(graph, graphFilters) : [];
 </script>
 
@@ -643,6 +650,19 @@
                 <option value="ALL">All routes</option><option value="COVERED">Has parent ref</option><option value="UNCOVERED">No parent ref</option>
               </select>
             </label>
+            <div class="control-group">
+              <label for="graph-parent-gateway">Parent Gateway</label>
+              <select id="graph-parent-gateway" class="select select-bordered" bind:value={parentGateway} on:change={refreshFilters}>
+                <option value="">All Gateways</option>
+                {#if parentGateway && !gatewayCounts.some(option => option.gateway === parentGateway)}
+                  <option value={parentGateway}>{parentGateway} (0 routes)</option>
+                {/if}
+                {#each gatewayCounts as { gateway, count }}
+                  <option value={gateway}>{gateway} ({count} route{count === 1 ? '' : 's'})</option>
+                {/each}
+              </select>
+            </div>
+            <span aria-live="polite">{filteredGraph?.routeCoverage.length || 0} matching route{filteredGraph?.routeCoverage.length === 1 ? '' : 's'}</span>
             <label>Layout
               <select class="select select-bordered" bind:value={layoutName} on:change={updateLayout}>
                 <option value="breadthfirst">Breadthfirst</option><option value="grid">Grid</option><option value="circle">Circle</option><option value="concentric">Concentric</option><option value="cose">CoSE</option>
@@ -678,7 +698,7 @@
     </div>
 
     {#if graph}
-      <RouteCoverageTable rows={graph.routeCoverage} on:routeSelect={(event) => selectResource(event.detail.id, event.detail.opener)} />
+      <RouteCoverageTable rows={graph.routeCoverage} {gateways} on:routeSelect={(event) => selectResource(event.detail.id, event.detail.opener)} />
     {/if}
   </main>
   <footer class="app-footer">

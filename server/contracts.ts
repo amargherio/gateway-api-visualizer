@@ -81,6 +81,7 @@ const routeCoverageSchema = {
     namespace: { type: 'string' },
     covered: { type: 'boolean' },
     parentRefs: { type: 'array', items: { type: 'string' } },
+    gatewayParentRefs: { type: 'array', items: { type: 'string' } },
     missingParentRefs: {
       type: 'array',
       items: {
@@ -163,7 +164,7 @@ export const analyzeRequestSchema = {
     filters: {
       type: 'object',
       additionalProperties: false,
-      description: 'Case-insensitive substring filters combine with AND. Hostname filtering retains only matching routes/resources and related non-route context. Full-manifest summary and diagnostics are preserved.',
+      description: 'Text filters use case-insensitive substrings; parentGateway uses an exact namespace/name. Filters combine with AND. Hostname or Gateway filtering retains matching routes/resources and related non-route context. Full-manifest summary and diagnostics are preserved.',
       properties: {
         search: { type: 'string' },
         hostname: { type: 'string', description: 'Configured hostname text, not DNS wildcard evaluation.' },
@@ -171,6 +172,7 @@ export const analyzeRequestSchema = {
         routeMatch: { type: 'string', description: 'HTTP path/type/method/header/query or gRPC service/method/header text.' },
         kind: { enum: ['ALL', 'HTTPRoute', 'TLSRoute', 'TCPRoute', 'GRPCRoute'] },
         parentRefs: { enum: ['ALL', 'COVERED', 'UNCOVERED'] },
+        parentGateway: { type: 'string', description: 'Exact configured Gateway parent namespace/name; empty string clears the filter. Does not imply controller acceptance.' },
       },
     },
   },

@@ -76,6 +76,7 @@ function resourceQuery(value: unknown): ResourceQuery {
     hostname: optionalString(input.hostname, 'hostname'),
     hostnameScope: input.hostnameScope === undefined ? undefined : enumValue(input.hostnameScope, HOSTNAME_SCOPE_VALUES, 'hostnameScope'),
     routeMatch: optionalString(input.routeMatch, 'routeMatch'),
+    parentGateway: optionalString(input.parentGateway, 'parentGateway'),
     kind: input.kind === undefined ? undefined : enumValue(input.kind, KIND_VALUES, 'kind'),
     parentRefs:
       input.parentRefs === undefined
@@ -114,6 +115,7 @@ export function createGatewayApiTools(host: GatewayApiToolHost): WebMcpTool[] {
           hostname: { type: 'string', description: 'Case-insensitive configured hostname substring; not DNS wildcard evaluation.' },
           hostnameScope: { type: 'string', enum: HOSTNAME_SCOPE_VALUES, description: 'Search route hostnames, referenced listener hostnames, or both. Defaults to the current graph scope (initially ROUTE).' },
           routeMatch: { type: 'string', description: 'Case-insensitive substring of HTTP path/type/method/header/query or gRPC service/method/header constraints.' },
+          parentGateway: { type: 'string', description: 'Exact configured Gateway parent namespace/name; empty string clears the filter.' },
           kind: {
             type: 'string',
             enum: KIND_VALUES,
@@ -188,6 +190,7 @@ export function createGatewayApiTools(host: GatewayApiToolHost): WebMcpTool[] {
           hostname: { type: 'string', description: 'Configured hostname substring; empty string clears the filter.' },
           hostnameScope: { type: 'string', enum: HOSTNAME_SCOPE_VALUES, description: 'Use route hostnames, referenced listener hostnames, or both.' },
           routeMatch: { type: 'string', description: 'HTTP path/type/method/header/query or gRPC service/method/header substring; empty string clears the filter.' },
+          parentGateway: { type: 'string', description: 'Exact configured Gateway parent namespace/name; empty string clears the filter.' },
           kind: { type: 'string', enum: KIND_VALUES, description: 'Route-kind filter.' },
           parentRefs: {
             type: 'string',

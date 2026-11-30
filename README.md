@@ -143,6 +143,7 @@ CoverageGraph {
   summary: { gateways, routes, coveredRoutes, uncoveredRoutes, coveragePercent }
   routeCoverage: {
      id, name, namespace, kind, hostnames[], listenerHostnames[], matches[], covered, parentRefs[], missingParentRefs?[]
+     gatewayParentRefs[]  # unique configured Gateway namespace/name references
   }[]
 }
 ```
@@ -154,6 +155,17 @@ and match values. Table and graph filters remain independent, as before. Every
 route-table column can be sorted ascending or descending by activating its header.
 Array columns sort by normalized alphabetically ordered values; empty arrays
 sort first ascending, and namespace/name break ties. Sorting resets pagination.
+
+Select **Parent Gateway** in the route table or graph to show routes referencing
+one exact `namespace/name`, including references to individual listeners.
+Each option shows the full-manifest route count for that Gateway; a multi-parent
+route counts once per Gateway. Loaded Gateways with no routes show zero, and
+Gateway references missing from the manifest remain selectable. The table match
+count and graph matching-route count reflect all active filters combined.
+Graph filtering retains the selected Gateway and related context, not other
+Gateways referenced by multi-parent routes. Clearing the selection restores all
+Gateways; **Reset graph filters** also clears it. These are configured references,
+not controller-confirmed attachments; non-Gateway parent kinds/groups are excluded.
 
 **Hostname scope** defaults to route hostnames. Select referenced listener
 hostnames or both to discover routes through Gateway listeners. Listener values
@@ -295,23 +307,26 @@ curl -X POST http://127.0.0.1:3001/api/analyze \
 The JSON result includes release metadata, structural and version-specific CRD diagnostics, supported CRDs/features, and the relationship graph. The service accepts at most 1 MiB of JSON per request and does not log or store submitted manifests. The browser workbench continues analyzing manifests locally without uploading them. GitHub Pages hosts only the static browser app; deploy the API separately on a Node-capable host and use that service's origin for API clients. Pages URLs do not serve these endpoints.
 
 Route coverage rows and route node data include `hostnames`, `listenerHostnames`,
-and human-readable `matches` arrays. Gateway/listener node data includes configured `hostnames`.
+and human-readable `matches` arrays. Route coverage rows also include
+`gatewayParentRefs`, the unique configured Gateway `namespace/name` references.
+Gateway/listener node data includes configured `hostnames`.
 `POST /api/analyze` accepts an optional `filters` object with `search`, `hostname`,
 `hostnameScope` (`ROUTE`, `LISTENER`, `ALL`; default `ROUTE`), `routeMatch`,
 `kind` (`ALL`, `HTTPRoute`, `TLSRoute`, `TCPRoute`, `GRPCRoute`), and
-`parentRefs` (`ALL`, `COVERED`, `UNCOVERED`). For example:
+`parentRefs` (`ALL`, `COVERED`, `UNCOVERED`), plus `parentGateway` (an exact
+configured Gateway `namespace/name`; empty string clears the filter). For example:
 
 ```json
 { "gatewayApiVersion": "1.6", "resources": [], "filters": { "hostname": "example.com", "routeMatch": "/api" } }
 ```
 
-Filtering narrows returned routes and their edges. With a hostname filter,
+Filtering narrows returned routes and their edges. With a hostname or Gateway filter,
 only matching resources and related non-route context are retained for `ALL`
-kinds. Without a hostname filter, existing non-route context is preserved.
+kinds. Without either filter, existing non-route context is preserved.
 Summary counts, diagnostics, and secret detection always
 describe the entire submitted manifest. Omitting filters preserves the existing
 response behavior. WebMCP resource queries and graph controls accept the same
-hostname, hostname-scope and route-match fields; empty strings clear text filters.
+hostname, hostname-scope, route-match, and parent-Gateway fields; empty strings clear text filters.
 
 ## License
 
