@@ -168,6 +168,7 @@ export interface RouteCoverageDetail {
   namespace: string;
   covered: boolean;
   parentRefs: string[]; // gateway / listener ids actually linked
+  gatewayParentRefs?: string[]; // unique configured Gateway namespace/name references
   missingParentRefs?: Array<{ name: string; namespace: string }>; // if specified parentRef gateway not present
   kind: string; // HTTPRoute | TLSRoute | TCPRoute | GRPCRoute
   hostnames?: string[];
@@ -293,8 +294,12 @@ export function buildFullGraph(params: {
     const namespace = rt.metadata.namespace || 'default';
     const rtId = `route:${namespace}/${rt.metadata.name}`;
     const hostnames = rt.kind === 'TCPRoute' ? [] : [...new Set(rt.spec.hostnames || [])];
-    const listenerHostnames = [...new Set((rt.spec.parentRefs || []).flatMap(parent => {
-      if ((parent.kind && parent.kind !== 'Gateway') || (parent.group !== undefined && !['gateway.networking.k8s.io', 'gateway.networking.x-k8s.io'].includes(parent.group))) return [];
+    const gatewayParents = (rt.spec.parentRefs || []).filter(parent =>
+      (!parent.kind || parent.kind === 'Gateway') &&
+      (parent.group === undefined || ['gateway.networking.k8s.io', 'gateway.networking.x-k8s.io'].includes(parent.group))
+    );
+    const gatewayParentRefs = [...new Set(gatewayParents.map(parent => `${parent.namespace || namespace}/${parent.name}`))];
+    const listenerHostnames = [...new Set(gatewayParents.flatMap(parent => {
       const gateway = gateways.find(gw => gw.metadata.name === parent.name && (gw.metadata.namespace || 'default') === (parent.namespace || namespace));
       return (gateway?.spec.listeners || [])
         .filter(listener => (!parent.sectionName || listener.name === parent.sectionName) && (parent.port === undefined || listener.port === parent.port))
@@ -369,6 +374,7 @@ export function buildFullGraph(params: {
       namespace,
       covered: isCovered,
       parentRefs: parentRefIds,
+      gatewayParentRefs,
       missingParentRefs: missingParentRefs.length ? missingParentRefs : undefined,
       kind: rt.kind,
       hostnames,

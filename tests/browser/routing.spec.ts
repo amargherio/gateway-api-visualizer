@@ -45,6 +45,99 @@ spec:
   rules: [{}]
 `;
 
+test('filters and counts configured Gateway parents independently in table and graph', async ({ page }) => {
+  await exposeMonaco(page);
+  await waitForEditor(page);
+  const gatewayManifest = `${manifest.replace(
+    'parentRefs: [{name: edge}]',
+    'parentRefs: [{name: edge}, {name: edge, sectionName: http}, {name: edge, namespace: other}]',
+  )}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: edge, namespace: other}
+spec:
+  gatewayClassName: example
+  listeners: [{name: http, port: 80, protocol: HTTP}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: empty}
+spec:
+  gatewayClassName: example
+  listeners: [{name: http, port: 80, protocol: HTTP}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: cross-namespace, namespace: other}
+spec:
+  parentRefs: [{name: edge, namespace: default}, {name: missing}]
+  rules: [{}]
+`;
+  await setEditorValue(page, gatewayManifest);
+  const table = page.getByRole('table', { name: 'Route coverage', exact: true });
+  const tableSection = page.getByRole('region', { name: 'Route coverage', exact: true });
+  const tableFilter = page.locator('#route-parent-gateway');
+  await expect(tableFilter.locator('option[value="default/edge"]')).toHaveText('default/edge (2 routes)');
+  await expect(tableFilter.locator('option[value="other/edge"]')).toHaveText('other/edge (1 route)');
+  await expect(tableFilter.locator('option[value="other/missing"]')).toHaveText('other/missing (1 route)');
+  await expect(tableFilter.locator('option[value="default/empty"]')).toHaveText('default/empty (0 routes)');
+  await tableFilter.selectOption('default/edge');
+  await expect(table.locator('tbody .route-coverage__resource')).toHaveText(['web', 'cross-namespace']);
+  await expect(tableSection.locator('[aria-live="polite"]')).toHaveText('2 matches');
+  await page.locator('#route-match').fill('/api');
+  await expect(tableSection.locator('[aria-live="polite"]')).toHaveText('1 match');
+
+  const controls = page.getByRole('group', { name: 'Relationship graph controls' });
+  await controls.getByLabel('Parent Gateway', { exact: true }).selectOption('other/edge');
+  await expect(controls.locator('[aria-live="polite"]')).toHaveText('1 matching route');
+  const selector = page.locator('#inspect-resource');
+  await expect(selector.locator('option[value="route:default/web"]')).toHaveCount(1);
+  await expect(selector.locator('option[value="route:other/cross-namespace"]')).toHaveCount(0);
+  await expect(selector.locator('option[value="gateway:default/edge"]')).toHaveCount(0);
+  await controls.getByRole('button', { name: 'Reset graph filters' }).click();
+  await expect(controls.getByLabel('Parent Gateway', { exact: true })).toHaveValue('');
+  await expect(controls.locator('[aria-live="polite"]')).toHaveText('4 matching routes');
+  await expect(tableSection.locator('[aria-live="polite"]')).toHaveText('1 match');
+  await page.locator('#route-match').fill('');
+  await tableFilter.selectOption('default/empty');
+  await expect(table).toContainText('No matching routes');
+  await expect(tableSection.locator('[aria-live="polite"]')).toHaveText('0 matches');
+  await tableFilter.selectOption('');
+  await expect(table.locator('tbody .route-coverage__resource')).toHaveCount(4);
+  await tableFilter.selectOption('other/missing');
+  await expect(table.locator('tbody .route-coverage__resource')).toHaveText(['cross-namespace']);
+
+  await setEditorValue(page, manifest);
+  await expect(tableFilter).toHaveValue('other/missing');
+  await expect(table).toContainText('No matching routes');
+  await tableFilter.selectOption('default/edge');
+  await expect(table.locator('tbody .route-coverage__resource')).toHaveText(['web']);
+  await page.setViewportSize({ width: 320, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('changing Parent Gateway resets route pagination before showing results', async ({ page }) => {
+  await exposeMonaco(page);
+  await waitForEditor(page);
+  const extraRoutes = Array.from({ length: 21 }, (_, index) => `
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: extra-${index}}
+spec:
+  parentRefs: [{name: missing}]
+  rules: [{}]
+`).join('');
+  await setEditorValue(page, manifest + extraRoutes);
+  const pagination = page.getByRole('navigation', { name: 'Route coverage pages' });
+  await pagination.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(pagination).toContainText('Page 2 of 2');
+  await page.locator('#route-parent-gateway').selectOption('default/edge');
+  await expect(page.getByRole('table', { name: 'Route coverage', exact: true }).locator('tbody .route-coverage__resource')).toHaveText(['web']);
+  await expect(pagination).toHaveCount(0);
+});
+
 test('displays configured routing values and filters table and graph independently', async ({
   page,
 }) => {

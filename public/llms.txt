@@ -37,6 +37,7 @@ Optional input:
 - `routeMatch`: case-insensitive HTTP path/type/method/header/query or gRPC service/method/header substring.
 - `kind`: `ALL`, `HTTPRoute`, `TLSRoute`, `TCPRoute`, or `GRPCRoute`.
 - `parentRefs`: `ALL`, `COVERED`, or `UNCOVERED`.
+- `parentGateway`: exact configured Gateway parent `namespace/name`; empty string clears it. Counts are configured references, not controller-confirmed attachments.
 
 ### propose_manifest_audit
 
@@ -60,6 +61,7 @@ Input:
 - `kind`: `ALL`, `HTTPRoute`, `TLSRoute`, `TCPRoute`, or `GRPCRoute`.
 - `parentRefs`: `ALL`, `COVERED`, or `UNCOVERED`.
 - `layout`: `breadthfirst`, `grid`, `circle`, `concentric`, or `cose`.
+- `parentGateway`: exact configured Gateway parent `namespace/name`; empty string clears it.
 
 ### inspect_gateway_resource
 

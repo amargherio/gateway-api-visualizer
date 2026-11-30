@@ -143,6 +143,7 @@ CoverageGraph {
   summary: { gateways, routes, coveredRoutes, uncoveredRoutes, coveragePercent }
   routeCoverage: {
      id, name, namespace, kind, hostnames[], listenerHostnames[], matches[], covered, parentRefs[], missingParentRefs?[]
+     gatewayParentRefs[]  # unique configured Gateway namespace/name references
   }[]
 }
 ```
@@ -154,6 +155,17 @@ and match values. Table and graph filters remain independent, as before. Every
 route-table column can be sorted ascending or descending by activating its header.
 Array columns sort by normalized alphabetically ordered values; empty arrays
 sort first ascending, and namespace/name break ties. Sorting resets pagination.
+
+Select **Parent Gateway** in the route table or graph to show routes referencing
+one exact `namespace/name`, including references to individual listeners.
+Each option shows the full-manifest route count for that Gateway; a multi-parent
+route counts once per Gateway. Loaded Gateways with no routes show zero, and
+Gateway references missing from the manifest remain selectable. The table match
+count and graph matching-route count reflect all active filters combined.
+Graph filtering retains the selected Gateway and related context, not other
+Gateways referenced by multi-parent routes. Clearing the selection restores all
+Gateways; **Reset graph filters** also clears it. These are configured references,
+not controller-confirmed attachments; non-Gateway parent kinds/groups are excluded.
 
 **Hostname scope** defaults to route hostnames. Select referenced listener
 hostnames or both to discover routes through Gateway listeners. Listener values
