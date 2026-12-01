@@ -70,8 +70,8 @@ importers:
         specifier: ^8.5.28
         version: 8.5.28
       prettier:
-        specifier: ^3.9.10
-        version: 3.9.10
+        specifier: ^3.10.1
+        version: 3.10.1
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.3
@@ -1204,8 +1204,8 @@ packages:
     resolution: {integrity: sha512-RRuzqDtt5Y9h3quz5hWhK+TPnsmVs6WwSU6LkJMeY4HstUEDuYTG8UJSdawMRzmzAtV+KEoG8N3Qg2qLy5vM/A==}
     engines: {node: ^10 || ^12 || >=14}
 
-  prettier@3.9.10:
-    resolution: {integrity: sha512-skGHTH1Yb9QvaTC4hWnRTzEYtCpApF0UMBPz+t/0ZPzP8ihefo/btKd+QA7pUE0fEwA1SbS/NmhyEcstdXOIdA==}
+  prettier@3.10.1:
+    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -2205,7 +2205,7 @@ snapshots:
       monaco-types: 0.1.2
       monaco-worker-manager: 2.0.1(patch_hash=yxpdjqsx777ftlvy6ev3hlpjfy)(monaco-editor@0.56.0(patch_hash=vf3xvqjy2uf3c22bhwccddhela))
       path-browserify: 1.0.1
-      prettier: 3.9.10
+      prettier: 3.10.1
       proxy-disposable: 1.0.0
       vscode-languageserver-textdocument: 1.0.15
       vscode-languageserver-types: 3.18.4
@@ -2282,7 +2282,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.2
 
-  prettier@3.9.10: {}
+  prettier@3.10.1: {}
 
   process-warning@5.1.1: {}
 
