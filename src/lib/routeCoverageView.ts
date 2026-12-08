@@ -27,6 +27,7 @@ export interface RouteCoverageViewParams {
   hostname?: string;
   hostnameScope?: ResourceFilters['hostnameScope'];
   routeMatch?: string;
+  parentGateway?: string;
   filterCoverage?: 'ALL' | 'COVERED' | 'UNCOVERED';
   sortCol?: RouteSortColumn;
   sortDir?: 'asc' | 'desc';
@@ -53,7 +54,7 @@ export function computeRouteCoverageView(p: RouteCoverageViewParams): RouteCover
     pageSize = 20
   } = p;
   let filtered = rows.filter(r => matchesRouteFilters(r, {
-    search, hostname: p.hostname, hostnameScope: p.hostnameScope, routeMatch: p.routeMatch, parentRefs: filterCoverage,
+    search, hostname: p.hostname, hostnameScope: p.hostnameScope, routeMatch: p.routeMatch, parentRefs: filterCoverage, parentGateway: p.parentGateway,
   }));
   filtered = filtered.sort((a,b) => {
     const av = sortValue(a, sortCol);

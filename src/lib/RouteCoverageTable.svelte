@@ -2,7 +2,7 @@
   import { createEventDispatcher, onDestroy } from 'svelte';
   import type { RouteCoverageDetail } from './shared.js';
   import { computeRouteCoverageView, routeCoverageColumns, type RouteSortColumn } from './routeCoverageView.js';
-  import type { ResourceFilters } from './resourceFilters.js';
+  import { gatewayRouteCounts, type ResourceFilters } from './resourceFilters.js';
 
   export let rows: RouteCoverageDetail[] = [];
   export let initialSortCol: RouteSortColumn = 'namespace';
@@ -12,6 +12,7 @@
   export let pageSizeOptions: Array<number | 'All'> = [20, 50, 100, 'All'];
   export let title = 'Route coverage';
   export let showTitle = true;
+  export let gateways: string[] = [];
 
   let sortCol: RouteSortColumn = initialSortCol;
   let sortDir: 'asc' | 'desc' = initialSortDir;
@@ -21,6 +22,7 @@
   let hostname = '';
   let hostnameScope: NonNullable<ResourceFilters['hostnameScope']> = 'ROUTE';
   let routeMatch = '';
+  let parentGateway = '';
   let page = 1;
   let pageSize: number | 'All' = defaultPageSize;
   let debounceHandle: ReturnType<typeof setTimeout> | undefined;
@@ -69,7 +71,8 @@
     setPageSize((event.target as HTMLSelectElement).value);
   }
 
-  $: view = computeRouteCoverageView({ rows, search, hostname, hostnameScope, routeMatch, filterCoverage, sortCol, sortDir, pageSize: 'All' });
+  $: gatewayCounts = gatewayRouteCounts(rows, gateways);
+  $: view = computeRouteCoverageView({ rows, search, hostname, hostnameScope, routeMatch, parentGateway, filterCoverage, sortCol, sortDir, pageSize: 'All' });
   $: total = view.total;
   $: totalPages = pageSize === 'All' ? 1 : Math.max(1, Math.ceil(total / pageSize));
   $: if (page > totalPages) page = totalPages;
@@ -121,6 +124,18 @@
         <option value="ALL">All</option>
         <option value="COVERED">Has parent ref</option>
         <option value="UNCOVERED">No parent ref</option>
+      </select>
+    </div>
+    <div>
+      <label for="route-parent-gateway">Parent Gateway</label>
+      <select class="select select-bordered" id="route-parent-gateway" bind:value={parentGateway} on:change={() => (page = 1)}>
+        <option value="">All Gateways</option>
+        {#if parentGateway && !gatewayCounts.some(option => option.gateway === parentGateway)}
+          <option value={parentGateway}>{parentGateway} (0 routes)</option>
+        {/if}
+        {#each gatewayCounts as { gateway, count }}
+          <option value={gateway}>{gateway} ({count} route{count === 1 ? '' : 's'})</option>
+        {/each}
       </select>
     </div>
     <div>

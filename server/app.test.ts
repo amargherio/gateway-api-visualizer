@@ -96,7 +96,7 @@ describe('Gateway API analysis service', () => {
     expect(body).toMatchObject({
       graph: {
         summary: { routes: 2 },
-        routeCoverage: [{ name: 'api', hostnames: ['api.example.com'], matches: ['Exact /v1 · GET'] }],
+        routeCoverage: [{ name: 'api', hostnames: ['api.example.com'], matches: ['Exact /v1 · GET'], gatewayParentRefs: [] }],
       },
     });
     const validator = new Ajv({ strict: false }).compile(analyzeResponseSchema);
@@ -107,7 +107,39 @@ describe('Gateway API analysis service', () => {
     expect(nestedValue(grpc, ['graph', 'routeCoverage'])).toMatchObject([{ name: 'rpc', matches: ['Exact example.Service/List'] }]);
   });
 
-  it.each([{ hostname: 123 }, { hostnameScope: 'EFFECTIVE' }, { routeMatch: [] }, { kind: 'Service' }, { unexpected: true }, null])(
+  it('serializes configured Gateway parents and filters by exact namespace/name', async () => {
+    const resources = [
+      { apiVersion: 'gateway.networking.k8s.io/v1', kind: 'Gateway', metadata: { name: 'edge' },
+        spec: { gatewayClassName: 'example', listeners: [{ name: 'http', protocol: 'HTTP', port: 80 }] } },
+      { apiVersion: 'gateway.networking.k8s.io/v1', kind: 'HTTPRoute', metadata: { name: 'web' },
+        spec: { parentRefs: [{ name: 'edge' }, { name: 'edge', sectionName: 'http' }, { name: 'edge', namespace: 'other' }] } },
+      { apiVersion: 'gateway.networking.k8s.io/v1', kind: 'HTTPRoute', metadata: { name: 'cross', namespace: 'other' },
+        spec: { parentRefs: [{ name: 'edge', namespace: 'default' }] } },
+      { apiVersion: 'gateway.networking.k8s.io/v1', kind: 'HTTPRoute', metadata: { name: 'non-gateway' },
+        spec: { parentRefs: [{ name: 'edge', kind: 'Service', group: '' }] } },
+    ];
+    const validate = new Ajv({ strict: false }).compile(analyzeResponseSchema);
+    for (const [parentGateway, names] of [
+      ['default/edge', ['web', 'cross']],
+      ['other/edge', ['web']],
+      ['default/ed', []],
+      ['', ['web', 'cross', 'non-gateway']],
+    ] as const) {
+      const response = await inject({ gatewayApiVersion: '1.6', resources, filters: { parentGateway } });
+      expect(response.statusCode).toBe(200);
+      const body = parseJson(response);
+      expect(validate(body)).toBe(true);
+      expect(nestedValue(body, ['graph', 'summary'])).toMatchObject({ gateways: 1, routes: 3 });
+      expect(nestedValue(body, ['graph', 'routeCoverage'])).toEqual(
+        names.map(name => expect.objectContaining({
+          name,
+          gatewayParentRefs: name === 'web' ? ['default/edge', 'other/edge'] : name === 'cross' ? ['default/edge'] : [],
+        })),
+      );
+    }
+  });
+
+  it.each([{ hostname: 123 }, { hostnameScope: 'EFFECTIVE' }, { routeMatch: [] }, { parentGateway: 123 }, { kind: 'Service' }, { unexpected: true }, null])(
     'rejects invalid routing filters %j', async filters => {
       const response = await inject({ gatewayApiVersion: '1.6', resources: [], filters });
       expect(response.statusCode).toBe(400);
