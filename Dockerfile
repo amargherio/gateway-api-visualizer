@@ -1,7 +1,7 @@
-FROM docker.io/library/node:24-bookworm-slim AS dependencies
+FROM docker.io/library/node:26-bookworm-slim AS dependencies
 WORKDIR /app
-RUN corepack enable
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY patches ./patches
 
 FROM dependencies AS source
@@ -17,7 +17,7 @@ RUN pnpm exec tsc --project tsconfig.json --outDir api-dist --declaration false 
 FROM dependencies AS production-dependencies
 RUN pnpm install --prod --frozen-lockfile
 
-FROM docker.io/library/node:24-bookworm-slim AS api
+FROM docker.io/library/node:26-bookworm-slim AS api
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3001

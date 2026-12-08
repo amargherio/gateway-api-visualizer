@@ -41,10 +41,10 @@ src/
 
 ## Getting Started
 
-Install dependencies (requires Node 20.19+, 22.12+, or 24+ and pnpm 9):
+Install dependencies with Node 24 or 26 and pnpm 12:
 
 ```bash
-corepack enable # if pnpm not installed
+npm install --global "$(node -p 'require("./package.json").packageManager')" # if pnpm is not installed
 pnpm install
 ```
 
@@ -87,7 +87,7 @@ curl http://127.0.0.1:3001/api/analyze \
   --data '{"gatewayApiVersion":"1.6","resources":[]}'
 ```
 
-The API image runs compiled JavaScript on Node 24 with production dependencies
+The API image runs compiled JavaScript on Node 26 with production dependencies
 and the checked-in bundles. Both services run as non-root users and publish
 ports only on `127.0.0.1`. The browser continues analyzing manifests locally;
 API clients use the separate port 3001, not the web origin. No manifest mounts,
@@ -211,7 +211,7 @@ pnpm run test:browser
 Typechecking uses TypeScript 7's native `tsc` executable with the existing project
 configuration and `--noEmit`.
 
-Pull requests run `.github/workflows/ci.yml` using Node 24 and the pnpm version
+Pull requests run `.github/workflows/ci.yml` using Node 26 and the pnpm version
 declared in `package.json`, with frozen-lockfile installs. Independent jobs run
 lint, typecheck, and unit/API tests, plus Chromium tests against both Vite
 development and the production preview. The browser harness also builds the
@@ -240,7 +240,7 @@ WCAG conformance; assistive-technology review remains necessary.
 
 ### YAML worker compatibility
 
-The editor and `monaco-yaml` share the pinned `monaco-editor@0.56.0` instance.
+The editor and `monaco-yaml` share the pinned `monaco-editor@0.58.0` instance.
 `monaco-worker-manager@2.0.1` still calls Monaco's legacy host API, so
 `patches/monaco-worker-manager@2.0.1.patch` adapts only its host worker creation
 to Monaco's Worker-based API. The worker continues to use Monaco's existing
@@ -259,13 +259,13 @@ Vite 8 uses Rolldown and Oxc instead of Rollup and esbuild. The pnpm override
 removes Vite's unused optional esbuild compatibility peer. The build retains
 the previous browser targets and the separate Monaco chunk.
 
-Monaco vendors DOMPurify, so dependency metadata alone does not update the
-sanitizer shipped to browsers. The patch in
-`patches/monaco-editor@0.56.0.patch` redirects Monaco's sanitizer integration
-to the DOMPurify package, which is constrained to `^3.4.15` by a scoped pnpm
-override. Keep the patch until a compatible Monaco release uses a
-non-vulnerable sanitizer; review the vendored code as well as the dependency
-version before removing it.
+Monaco 0.58.0 vendors DOMPurify 3.4.17, so dependency metadata alone does not
+update the sanitizer shipped to browsers. The patch in
+`patches/monaco-editor@0.58.0.patch` redirects Monaco's sanitizer integration
+to the DOMPurify package, which is constrained to `^3.5.1` by a scoped pnpm
+override. Keep the patch while the bundled sanitizer lags the maintained
+package; review the vendored code as well as the dependency version before
+removing it.
 
 After dependency changes, run `pnpm install --frozen-lockfile` before
 `pnpm run typecheck`, `pnpm test`, and `pnpm run build`. Run `pnpm audit` to
